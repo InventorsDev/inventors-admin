@@ -1,3 +1,4 @@
+"use client";
 import { useState, useEffect } from "react";
 import { Icon } from "@iconify/react";
 import profileIcon from "@/public/images/profile-icon.png";
@@ -7,10 +8,12 @@ import Button from "@/components/Button";
 import Sidebar from "./Sidebar";
 
 import { useRouter } from "next/router";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Navbar = ({ title, showBackButton }) => {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user } = useAuth();
 
   // close the drawer whenever the page changes
   useEffect(() => {
@@ -42,7 +45,7 @@ const Navbar = ({ title, showBackButton }) => {
           </Button>
         )}
         <h3 className="font-bold">
-          {title ? title : <>Hi, <span className="text-gray-500">Funke!</span></>}
+          {title ? title : <>Hello, <span className="text-gray-500">{user?.basicInfo?.firstName || "User"}!</span></>}
         </h3>
       </div>
       <div>
@@ -53,9 +56,13 @@ const Navbar = ({ title, showBackButton }) => {
           <li className="cursor-pointer text-xl text-gray-500 hover:bg-mintGreen p-3 rounded-full transition-colors duration-300">
             <Icon icon="solar:bell-bing-line-duotone" />
           </li>
-          <li className="p-3">
+          <button 
+            onClick={() => router.push("/profile")} 
+            aria-description="Go to Profile" 
+            className="p-3"
+          >
             <Image src={profileIcon} className="w-9" alt="Profile Icon" />
-          </li>
+          </button>
         </ul>
       </div>
         {/* sliding sidebar */}

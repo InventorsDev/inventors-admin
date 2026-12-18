@@ -15,6 +15,7 @@ import {
 
 import logoDark from "@/public/images/logo-dark.png";
 import { useAuth } from "@/contexts/AuthContext";
+import { isAdmin as isAdminUser } from "@/utils/roles";
 
 // Local Icon component
 const Icon = ({ name, ...props }) => <IconifyIcon icon={name} {...props} />;
@@ -23,7 +24,7 @@ const Sidebar = () => {
   const router = useRouter();
   const { user, logout } = useAuth();
 
-  const isAdmin = user?.role?.includes("ADMIN");
+  const isAdmin = isAdminUser(user);
 
   const topMenuItems = [
     {
@@ -59,9 +60,9 @@ const Sidebar = () => {
   ].filter(Boolean); // removes false/null entries like when isAdmin is false
 
   const bottomMenuItems = [
-    {
+    isAdmin &&{
       title: "Invite",
-      link: "/invite",
+      link: "/inventors/invite",
       icon: <TagUser size="25" variant="Bold" />,
       classNames: "bg-orange-50 text-orange-500 justify-center !ps-0",
     },

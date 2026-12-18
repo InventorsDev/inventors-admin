@@ -1,5 +1,6 @@
 const cookie = require('cookie');
 import axios from 'axios';
+import { V1 } from '@/lib/backend';
 
 export default async function handler(req, res) {
 	if (req.method !== 'POST') return res.status(405).end();
@@ -8,7 +9,7 @@ export default async function handler(req, res) {
 		const { email, password } = req.body;
 
 		const response = await axios.post(
-			'https://inventor-backend.onrender.com/api/v1/auth/login',
+			`${V1}/auth/login`,
 			{
 				email,
 				password,

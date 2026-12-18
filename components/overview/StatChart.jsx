@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Icon } from "@iconify/react";
+import { useAuth } from "@/contexts/AuthContext";
+import { isAdmin as isAdminUser } from "@/utils/roles";
 
 import {
   BarChart,
@@ -10,8 +12,6 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-
-const tabs = ["Lead", "Blog", "Event"];
 
 const data = [
   { day: "Sun", Approved: 10, Pending: 10, Deactivated: 10 },
@@ -24,8 +24,12 @@ const data = [
 ];
 
 export default function StatChart() {
-  const [activeTab, setActiveTab] = useState("Lead");
+  const { user } = useAuth();
+  const isAdmin = isAdminUser(user);
 
+  const [activeTab, setActiveTab] = useState(isAdmin ? "Lead" : "Blog");
+  const tabs = [isAdmin && "Lead", "Blog", "Event"].filter(Boolean);
+  
   return (
     <div className="p-6 bg-white rounded-xl shadow-md space-y-7">
       {/* Tabs, Legend, and Filter as grid */}

@@ -1,43 +1,48 @@
-// pages/api/invite-lead.js
-const cookie = require('cookie');
-const axios = require('axios');
+// POST: nominate a lead candidate for the chosen school's current session.
+// Flow step 1 — POST /api/v1/admin/lead-candidates { email, sessionId, position }.
+import { apiRoute, backend } from '@/lib/backend';
+import { findSchool, LEAD_POSITIONS, pickSchoolSession } from '@/utils/schools';
 
-export default async function handler(req, res) {
-	if (req.method !== 'POST') return res.status(405).end();
+export default apiRoute({
+	POST: async (req, res) => {
+		const { email, school: schoolKey, position } = req.body || {};
 
-	const cookies = cookie.parse(req.headers.cookie || '');
-	const token = cookies.token;
-
-	if (!token) {
-		return res.status(401).json({ message: 'Unauthorized' });
-	}
-
-	const { email } = req.body;
-
-	if (!email || !email.includes('@')) {
-		return res.status(400).json({ message: 'Invalid email address' });
-	}
-
-	try {
-		const response = await axios.post(
-			'https://inventor-backend.onrender.com/api/v1/admins/lead/invite',
-			{ email },
-			{ headers: { Authorization: `Bearer ${token}` } }
-		);
-
-		return res.status(201).json({ message: 'Invitation sent successfully' });
-	} catch (err) {
-		const status = err.response?.status;
-		const backendMessage =
-			err.response?.data?.message || 'Something went wrong';
-
-		if (status === 409) {
-			return res
-				.status(409)
-				.json({ message: 'This email has already been invited.' });
+		if (!email || !email.includes('@')) {
+			return res.status(400).json({ message: 'Invalid email address' });
+		}
+		const school = findSchool(schoolKey);
+		if (!school) {
+			return res.status(400).json({ message: 'Please select a school.' });
+		}
+		if (!LEAD_POSITIONS.some((p) => p.value === position)) {
+			return res.status(400).json({ message: 'Please select a lead position.' });
 		}
 
-		console.error('[Invite Lead API]', err.message);
-		return res.status(500).json({ message: backendMessage });
-	}
-}
+		const api = backend(req);
+		const { data: sessions } = await api.get('/school-sessions');
+		const session = pickSchoolSession(sessions?.data ?? sessions, school);
+		if (!session) {
+			return res.status(404).json({
+				message: `There is no active session for ${school.label}. Create a school session first.`,
+			});
+		}
+
+		try {
+			const { data } = await api.post('/admin/lead-candidates', {
+				email: email.trim(),
+				sessionId: session._id,
+				position,
+			});
+			return res.status(201).json({
+				message: `Invitation sent to ${email.trim()} for ${school.label}.`,
+				candidateId: data?.candidateId,
+				status: data?.status,
+			});
+		} catch (err) {
+			if (err.response?.status === 409) {
+				return res.status(409).json({ message: 'This email has already been invited.' });
+			}
+			throw err;
+		}
+	},
+});

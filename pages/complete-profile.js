@@ -1,51 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
-import { Icon } from '@iconify/react';
+import Link from 'next/link';
+import CompleteProfileForm from '@/components/CompleteProfileForm';
 
+// The token comes from the invitation email link:
+//   /lead-invitations/:token/accept  ->  /complete-profile?token=:token
+// On load it's checked with GET /lead-invitations/:token (email, position, expiry);
+// on submit it's sent with POST /lead-invitations/:token/accept.
 export default function CompleteProfilePage() {
 	const router = useRouter();
 	const { token } = router.query;
+	const [state, setState] = useState({ status: 'loading', invitation: null, error: '' });
 
-	const [form, setForm] = useState({
-		firstName: '',
-		lastName: '',
-		password: '',
-	});
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState('');
-	const [success, setSuccess] = useState('');
-
-	const handleChange = (e) => {
-		setForm({ ...form, [e.target.name]: e.target.value });
-	};
-
-	const handleSubmit = async (e) => {
-		e.preventDefault();
-		setError('');
-		setSuccess('');
-		setLoading(true);
-
-		try {
-			const res = await fetch('/api/complete-profile', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ...form, token }),
-			});
-
-			const data = await res.json();
-			if (!res.ok) throw new Error(data.message || 'Something went wrong');
-
-			setSuccess('Profile completed! Redirecting to login...');
-			setTimeout(() => {
-				router.push('/login');
-			}, 2000);
-		} catch (err) {
-			setError(err.message || 'Failed to complete profile');
-		} finally {
-			setLoading(false);
+	useEffect(() => {
+		if (!router.isReady) return;
+		if (!token) {
+			setState({ status: 'error', invitation: null, error: '' });
+			return;
 		}
-	};
+		let cancelled = false;
+		fetch(`/api/lead-invitations/${encodeURIComponent(token)}`)
+			.then(async (res) => {
+				const data = await res.json().catch(() => ({}));
+				if (!res.ok || data.valid === false) {
+					throw new Error(data.message || 'This invitation is invalid or has expired.');
+				}
+				if (!cancelled) setState({ status: 'ready', invitation: data, error: '' });
+			})
+			.catch((err) => !cancelled && setState({ status: 'error', invitation: null, error: err.message }));
+		return () => {
+			cancelled = true;
+		};
+	}, [router.isReady, token]);
+
+	const { status, invitation, error } = state;
 
 	return (
 		<>
@@ -54,68 +43,56 @@ export default function CompleteProfilePage() {
 			</Head>
 
 			<div className="min-h-screen bg-gradient-to-br from-teal-100 via-white to-green-100 flex items-center justify-center p-6">
-				<div className="bg-white w-full max-w-md rounded-xl shadow-xl p-8 space-y-6">
-					<h1 className="text-2xl font-semibold text-center">
-						Complete Your Profile
+				<div className="bg-white w-full max-w-6xl rounded-xl shadow-xl p-4 md:p-8 space-y-2">
+					<h1 className="text-center text-xl py-2 font-semibold">
+						Welcome! Complete Lead Profile
 					</h1>
-					<p className="text-sm text-center text-gray-600">
-						Set up your name and password to activate your account.
-					</p>
 
-					<form onSubmit={handleSubmit} className="space-y-4">
-						<div>
-							<label className="block text-sm mb-1">First Name</label>
-							<input
-								type="text"
-								name="firstName"
-								value={form.firstName}
-								onChange={handleChange}
-								required
-								className="form-input w-full"
-							/>
-						</div>
-						<div>
-							<label className="block text-sm mb-1">Last Name</label>
-							<input
-								type="text"
-								name="lastName"
-								value={form.lastName}
-								onChange={handleChange}
-								required
-								className="form-input w-full"
-							/>
-						</div>
-						<div>
-							<label className="block text-sm mb-1">Password</label>
-							<input
-								type="password"
-								name="password"
-								value={form.password}
-								onChange={handleChange}
-								required
-								className="form-input w-full"
-								minLength={6}
-							/>
-						</div>
+					{status === 'loading' && (
+						<p className="text-center text-sm text-gray-500 py-8">Checking your invitation...</p>
+					)}
 
-						{error && <p className="text-sm text-red-600">{error}</p>}
-						{success && <p className="text-sm text-green-600">{success}</p>}
+					{status === 'error' && (
+						<div className="text-center text-sm py-8 space-y-2" role="alert">
+							<p className="text-red-600">
+								{error || 'This invitation link is invalid or incomplete.'}
+							</p>
+							<p className="text-gray-500">
+								Use the latest link from your invitation email, or ask an admin to nominate you again.
+							</p>
+						</div>
+					)}
 
-						<button
-							type="submit"
-							disabled={loading}
-							className="w-full bg-primaryGreen text-white py-3 rounded-lg flex items-center justify-center gap-2"
-						>
-							{loading ? (
-								<>
-									<Icon icon="eos-icons:loading" className="animate-spin" />
-									Submitting...
-								</>
-							) : (
-								'Complete Profile'
-							)}
-						</button>
-					</form>
+					{status === 'ready' && invitation.requiresRegistration === false && (
+						<div className="text-center text-sm py-8 space-y-3">
+							<p>You already have an account. Sign in to continue.</p>
+							<Link href="/login" className="text-primaryGreen underline">
+								Go to login
+							</Link>
+						</div>
+					)}
+
+					{status === 'ready' && invitation.requiresRegistration !== false && (
+						<>
+							<p className="text-center text-sm text-gray-500">
+								You&apos;ve been nominated as{' '}
+								<span className="font-medium text-gray-800 capitalize">
+									{invitation.position} lead
+								</span>
+								{invitation.expiresAt && (
+									<>
+										{' '}
+										· link expires{' '}
+										{new Date(invitation.expiresAt).toLocaleString(undefined, {
+											dateStyle: 'medium',
+											timeStyle: 'short',
+										})}
+									</>
+								)}
+							</p>
+							<CompleteProfileForm token={token} invitation={invitation} />
+						</>
+					)}
 				</div>
 			</div>
 		</>

@@ -1,5 +1,6 @@
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/router";
+import { Toaster } from "sonner";
 import "@/styles/globals.css";
 
 import localFont from "next/font/local";
@@ -28,7 +29,7 @@ const productSans = localFont({
   ],
 });
 
-const PUBLIC_ROUTES = ["/login"];
+const PUBLIC_ROUTES = ["/login", "/complete-profile", "/decline-invitation"];
 
 function GuardedRoute({ Component, pageProps }) {
   const { user, loading } = useAuth();
@@ -67,6 +68,7 @@ function MyApp({ Component, pageProps }) {
         {getLayout(
           <GuardedRoute Component={Component} pageProps={pageProps} />
         )}
+        <Toaster richColors position="top-right" />
       </div>
     </AuthProvider>
   );
